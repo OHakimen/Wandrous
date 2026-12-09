@@ -2,6 +2,7 @@ package com.hakimen.wandrous.client.screens;
 
 import com.hakimen.wandrous.Wandrous;
 import com.hakimen.wandrous.client.menus.WandTinkerMenu;
+import com.hakimen.wandrous.common.item.component.WandDataComponent;
 import com.hakimen.wandrous.common.registers.DataComponentsRegister;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -9,6 +10,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
 
 public class WandTinkerScreen extends AbstractContainerScreen<WandTinkerMenu> {
 
@@ -36,9 +38,15 @@ public class WandTinkerScreen extends AbstractContainerScreen<WandTinkerMenu> {
         int relX = (this.width - this.imageWidth) / 2;
         int relY = (this.height - this.imageHeight) / 2;
         guiGraphics.blit(BACKGROUND, relX, relY, 0, 0, this.imageWidth, this.imageHeight);
-        for (int j = 0; j < getMenu().getWand().get(DataComponentsRegister.WAND_COMPONENT.get()).getCapacity(); j++) {
+        ItemStack wand = getMenu().getWand();
+        WandDataComponent.WandStat stat = wand != null ? wand.get(DataComponentsRegister.WAND_COMPONENT.get()) : null;
+        if (stat == null) {
+            return;
+        }
+        int slotCount = Math.min(stat.getCapacity(), Math.min(getMenu().getWandSlotCount(), menu.slots.size()));
+        for (int j = 0; j < slotCount; j++) {
             Slot slot = menu.slots.get(j);
-            guiGraphics.blit(SPELL_SLOT, relX + slot.x - 1, relY + slot.y - 1, 0, 0, 18, 18,18,18);
+            guiGraphics.blit(SPELL_SLOT, relX + slot.x - 1, relY + slot.y - 1, 0, 0, 18, 18, 18, 18);
         }
     }
 }
