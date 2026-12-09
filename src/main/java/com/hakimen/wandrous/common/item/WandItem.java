@@ -1,6 +1,7 @@
 package com.hakimen.wandrous.common.item;
 
 import com.hakimen.wandrous.Wandrous;
+import com.hakimen.wandrous.client.menus.WandTinkerMenu;
 import com.hakimen.wandrous.client.model.DynamicTextureModel;
 import com.hakimen.wandrous.common.item.component.WandDataComponent;
 import com.hakimen.wandrous.common.registers.*;
@@ -90,20 +91,22 @@ public class WandItem extends Item implements DynamicModelled {
     public InteractionResultHolder<ItemStack> use(Level pLevel, Player pPlayer, InteractionHand pUsedHand) {
 
         if (pPlayer.isShiftKeyDown()) {
-            MenuProvider containerProvider = new MenuProvider() {
-                @Override
-                public Component getDisplayName() {
-                    return getName(pPlayer.getItemInHand(pUsedHand));
-                }
+            if (!pLevel.isClientSide()) {
+                MenuProvider containerProvider = new MenuProvider() {
+                    @Override
+                    public Component getDisplayName() {
+                        return getName(pPlayer.getItemInHand(pUsedHand));
+                    }
 
 
-                @Override
-                public AbstractContainerMenu createMenu(int windowId, Inventory playerInventory, Player playerEntity) {
-                    return ContainerRegister.WAND_TINKER_MENU.get().create(windowId, playerInventory);
-                }
-            };
+                    @Override
+                    public AbstractContainerMenu createMenu(int windowId, Inventory playerInventory, Player playerEntity) {
+                        return new WandTinkerMenu(windowId, playerInventory, playerEntity, playerEntity.getItemInHand(pUsedHand));
+                    }
+                };
 
-            pPlayer.openMenu(containerProvider);
+                pPlayer.openMenu(containerProvider, buf -> buf.writeEnum(pUsedHand));
+            }
         } else if (!pLevel.isClientSide()) {
             pPlayer.startUsingItem(pUsedHand);
         }

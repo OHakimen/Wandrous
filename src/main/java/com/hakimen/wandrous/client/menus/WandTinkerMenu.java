@@ -21,9 +21,14 @@ public class WandTinkerMenu extends AbstractContainerMenu {
 
     ItemStack wand;
     IItemHandler playerInventory;
+    int wandSlotCount;
 
     public ItemStack getWand() {
         return wand;
+    }
+
+    public int getWandSlotCount() {
+        return wandSlotCount;
     }
 
     public WandTinkerMenu(int pContainerId, Inventory pInventory, Player pPlayer, ItemStack stack) {
@@ -31,32 +36,43 @@ public class WandTinkerMenu extends AbstractContainerMenu {
 
         this.playerInventory = new InvWrapper(pInventory);
 
-        this.wand = stack.getItem() instanceof WandItem ? stack : pPlayer.getOffhandItem();
+        if (stack != null && stack.getItem() instanceof WandItem) {
+            this.wand = stack;
+        } else if (pPlayer.getMainHandItem().getItem() instanceof WandItem) {
+            this.wand = pPlayer.getMainHandItem();
+        } else if (pPlayer.getOffhandItem().getItem() instanceof WandItem) {
+            this.wand = pPlayer.getOffhandItem();
+        } else {
+            this.wand = ItemStack.EMPTY;
+        }
+
         Optional<ItemStackHandler> caps = Optional.ofNullable((ItemStackHandler) wand.getCapability(Capabilities.ItemHandler.ITEM));
 
-
-        WandDataComponent.WandStat stat = stack.get(DataComponentsRegister.WAND_COMPONENT.get());
+        WandDataComponent.WandStat stat = this.wand.get(DataComponentsRegister.WAND_COMPONENT.get());
 
         caps.ifPresent(itemStackHandler -> {
-            if(!pPlayer.level().isClientSide){
+            if (!pPlayer.level().isClientSide && stat != null) {
                 itemStackHandler.deserializeNBT(pPlayer.level().registryAccess(), stat.getInventory());
             }
         });
 
         caps.ifPresent(handler -> {
+            this.wandSlotCount = handler.getSlots();
             for (int i = 0; i < handler.getSlots(); i++) {
                 addSlot(new SlotItemHandler(handler, i, 8 + (18 * (i % 9)), 18 + 18 * (i / 9)) {
                     @Override
                     public void setChanged() {
                         ItemStack stack = wand;
                         WandDataComponent.WandStat stat = stack.get(DataComponentsRegister.WAND_COMPONENT.get());
+                        if (stat == null) {
+                            return;
+                        }
                         WandDataComponent.WandStatBuilder builder = new WandDataComponent.WandStatBuilder(stat);
 
-                        if(!pPlayer.isLocalPlayer() && !pPlayer.level().isClientSide){
+                        if (!pPlayer.isLocalPlayer() && !pPlayer.level().isClientSide) {
                             builder.setInventory(handler.serializeNBT(pPlayer.registryAccess()));
                             stack.set(DataComponentsRegister.WAND_COMPONENT.get(), builder.build());
                         }
-
                     }
                 });
             }
@@ -70,7 +86,9 @@ public class WandTinkerMenu extends AbstractContainerMenu {
             addSlot(new SlotItemHandler(handler, index, x, y) {
                 @Override
                 public boolean mayPickup(Player playerIn) {
-                    return !handler.getStackInSlot(this.getSlotIndex()).equals(playerIn.getItemInHand(playerIn.getUsedItemHand())) && super.mayPickup(playerIn);
+                    ItemStack slotStack = handler.getStackInSlot(this.getSlotIndex());
+                    boolean isOpenWand = wand.getItem() instanceof WandItem && slotStack == wand;
+                    return !isOpenWand && super.mayPickup(playerIn);
                 }
 
                 @Override
@@ -78,9 +96,12 @@ public class WandTinkerMenu extends AbstractContainerMenu {
                     caps.ifPresent(itemStackHandler -> {
                         ItemStack stack = wand;
                         WandDataComponent.WandStat stat = stack.get(DataComponentsRegister.WAND_COMPONENT.get());
+                        if (stat == null) {
+                            return;
+                        }
                         WandDataComponent.WandStatBuilder builder = new WandDataComponent.WandStatBuilder(stat);
 
-                        if(!pPlayer.level().isClientSide){
+                        if (!pPlayer.level().isClientSide) {
                             builder.setInventory(itemStackHandler.serializeNBT(pPlayer.level().registryAccess()));
                             stack.set(DataComponentsRegister.WAND_COMPONENT.get(), builder.build());
                             super.setChanged();
@@ -114,8 +135,13 @@ public class WandTinkerMenu extends AbstractContainerMenu {
     @Override
     public ItemStack quickMoveStack(Player player, int index) {
         WandDataComponent.WandStat stat = wand.get(DataComponentsRegister.WAND_COMPONENT.get());
-        int capacity = stat.getCapacity();
-
+        if (stat == null || index < 0 || index >= this.slots.size()) {
+            return ItemStack.EMPTY;
+        }
+        int capacity = Math.min(stat.getCapacity(), this.wandSlotCount);
+        if (capacity <= 0) {
+            return ItemStack.EMPTY;
+        }
 
         ItemStack itemstack = ItemStack.EMPTY;
         Slot slot = this.slots.get(index);
@@ -143,7 +169,16 @@ public class WandTinkerMenu extends AbstractContainerMenu {
 
     @Override
     public boolean stillValid(Player player) {
-        return player.isAlive();
+        if (!player.isAlive() || wand == null || wand.isEmpty() || !(wand.getItem() instanceof WandItem)) {
+            return false;
+        }
+        if (wand.get(DataComponentsRegister.WAND_COMPONENT.get()) == null) {
+            return false;
+        }
+        if (!player.level().isClientSide) {
+            return player.getMainHandItem() == wand || player.getOffhandItem() == wand;
+        }
+        return player.getMainHandItem().getItem() instanceof WandItem || player.getOffhandItem().getItem() instanceof WandItem;
     }
 
 }
